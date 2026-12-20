@@ -1,271 +1,267 @@
-# PazhouheshYar (پژوهش‌یار) — Intelligent Academic Research Paper Finder
+# پژوهش‌یار (PazhouheshYar) — جست‌وجوگر هوشمند مقالات علمی
 
-PazhouheshYar is a full-stack web application with a **Persian (RTL) user interface** designed to help researchers, students, and university faculty find academic papers that genuinely match their research topic.
+**پژوهش‌یار** یک برنامه وب فول‌استک با **رابط کاربری کاملاً فارسی (راست‌به‌چپ)** است که به پژوهشگران، دانشجویان و اساتید دانشگاه کمک می‌کند مقالاتی را پیدا کنند که محتوای علمی واقعی آن‌ها با موضوع پژوهش ارتباط مستقیم و معنادار داشته باشد.
 
-Instead of relying on simple keyword matching in article titles, it queries free public academic APIs, downloads and extracts text from open-access PDFs when available, evaluates whether each paper's actual content (methodology, experiments, and results) addresses the user's topic, removes duplicates across sources, and exports clean reports to Excel and CSV.
-
----
-
-## Table of Contents
-
-1. [What Problem It Solves](#what-problem-it-solves)
-2. [Key Features](#key-features)
-3. [Prerequisites](#prerequisites)
-4. [Installation and Setup](#installation-and-setup)
-5. [Running the Application](#running-the-application)
-6. [User Guide](#user-guide)
-7. [Configuration & Environment Variables](#configuration--environment-variables)
-8. [Common Errors and Troubleshooting](#common-errors-and-troubleshooting)
-9. [Known Limitations](#known-limitations)
-10. [Project Structure](#project-structure)
+این برنامه به‌جای تکیه بر شباهت ساده کلمات در عنوان مقالات، به رابط‌های عمومی و رایگان علمی متصل می‌شود، در صورت دسترسی آزاد متن کامل فایل‌های PDF را استخراج می‌کند، بخش‌های اصلی مقاله (روش تحقیق، آزمایش‌ها و نتایج) را با موضوع پژوهش مقایسه معنایی می‌کند، مقالات تکراری را از میان منابع مختلف ادغام می‌کند و خروجی استاندارد Excel و CSV ارائه می‌دهد.
 
 ---
 
-## What Problem It Solves
+## فهرست مطالب
 
-Traditional academic searches often return hundreds of results based only on shared keywords in titles or introductions—including papers whose main contribution is completely unrelated. PazhouheshYar prioritizes **content accuracy over result count**:
-
-- It expands a single research topic into cross-lingual (Persian and English) academic queries and conceptual synonyms.
-- It reads full-text sections of free PDFs when available (and falls back transparently to abstracts when full text is restricted).
-- It hides match percentages and rejects unrelated papers rather than padding the list. If no paper genuinely matches, an empty result state is displayed.
-
----
-
-## Key Features
-
-- **Multi-Source Academic Search**: Search multiple scientific sources at once using only domain names (no complex URLs required):
-  - **Direct public API connectors**: `arxiv.org`, `pubmed.ncbi.nlm.nih.gov`, `europepmc.org`
-  - **OpenAlex index (with Crossref fallback)**: `ieeexplore.ieee.org`, `springer.com`, `sciencedirect.com`, `sid.ir`, plus recognized publishers such as `acm.org`, `wiley.com`, `nature.com`, `mdpi.com`, `frontiersin.org`, `plos.org`, `civilica.com`, and `magiran.com`
-  - **Custom domains**: Add and validate your own academic domains from the search form or the Sources Manager.
-- **Full-Text PDF Extraction with Safe Fallback**: Downloads freely accessible PDFs (up to 14 MB), validates them with the `%PDF-` header (skipping paywall/HTML pages), extracts text across key sections (abstract/introduction, methodology, experiments/results, discussion/conclusion), and labels each result clearly as either **Full Text Analyzed** (`بررسی‌شده بر اساس متن کامل`) or **Abstract Only** (`بررسی‌شده بر اساس چکیده`).
-- **Cross-Lingual Semantic Relevance Filtering**: Compares Persian and English topics and papers by meaning using the server-side Gemini API (`gemini-3.5-flash-lite`), producing a short qualitative Persian rationale for each accepted paper without showing numeric percentage scores.
-- **Three Strictness Levels**: Choose between **Balanced** (`دقیق متعادل`), **Strict** (`سخت‌گیرانه`, default), and **Very Strict** (`بسیار سخت‌گیرانه`).
-- **Multi-Signal Duplicate Removal**: Detects duplicates across sources using DOI, normalized Persian/Latin title equality, title token similarity, publication year proximity, and author overlap. Merged entries keep all discovered source links and prefer full-text-analyzed copies.
-- **Live Streaming Progress**: Shows per-source status (pending, running, completed, warning, unreachable), extracted counts, discovered concepts, and an execution log while the search runs. A failure in one source does not stop the others.
-- **Persistent Local History**: Automatically saves search topics, settings, source statuses, and verified papers to `data/research_store.json` so data persists across restarts.
-- **Excel and CSV Export**:
-  - **Excel (`.xlsx`)**: Right-to-left workbook with two sheets—verified papers (with clickable article and PDF hyperlinks) and analytical notes/DOIs.
-  - **CSV (`.csv`)**: Exported with UTF-8 BOM for proper Persian display in Microsoft Excel and formula-injection sanitization.
-- **Quality Evaluation Lab (`ارزیابی دقت`)**: Runs 8 built-in, manually labeled Persian/English benchmark scenarios (direct match, synonym match, deceptive introduction-only mention, unrelated domain, cross-lingual matching, and review paper) and reports **TP, TN, FP, FN, Precision, Recall, and F1**.
-- **Built-in Safeguards**: Validates external domains and URLs to block private/internal network targets, keeps API keys strictly server-side, sanitizes CSV exports against formula injection, and verifies all links use `http:` or `https:`.
+1. [این برنامه چه مشکلی را حل می‌کند؟](#این-برنامه-چه-مشکلی-را-حل-می‌کند)
+2. [قابلیت‌های اصلی](#قابلیت‌های-اصلی)
+3. [پیش‌نیازها](#پیش‌نیازها)
+4. [نصب و راه‌اندازی](#نصب-و-راه‌اندازی)
+5. [نحوه اجرای برنامه](#نحوه-اجرای-برنامه)
+6. [راهنمای استفاده](#راهنمای-استفاده)
+7. [تنظیمات و متغیرهای محیطی](#تنظیمات-و-متغیرهای-محیطی)
+8. [خطاهای رایج و راه‌حل آن‌ها](#خطاهای-رایج-و-راه‌حل-آن‌ها)
+9. [محدودیت‌های فعلی](#محدودیت‌های-فعلی)
+10. [ساختار پروژه](#ساختار-پروژه)
 
 ---
 
-## Prerequisites
+## این برنامه چه مشکلی را حل می‌کند؟
 
-- **Node.js**: Version 22 or newer is recommended. (The project does not declare an `engines` field in `package.json`; it has been verified with **Node.js `v22.24.0`** and **npm `10.9.9`**. Running `npm start` executes `node server.ts` directly, which relies on Node.js 22+ TypeScript support.)
-- **npm** (included with Node.js) — a `bun.lock` file is also present if you use Bun, though all documented commands below use standard npm scripts.
-- **Google Gemini API Key** (`GEMINI_API_KEY`): Required for server-side query expansion, cross-lingual semantic verification, and the Quality Evaluation Lab.
-- **Internet Connection**: Required to query public academic APIs, download open-access PDFs, load Google Fonts (`Vazirmatn`, `IBM Plex Mono`), and call the Gemini API.
+جست‌وجوهای معمولی در پایگاه‌های علمی اغلب صدها نتیجه صرفاً بر اساس تکرار چند واژه در عنوان یا مقدمه مقاله برمی‌گردانند؛ مقالاتی که در عمل موضوع اصلی آن‌ها ارتباطی با پژوهش کاربر ندارد. **پژوهش‌یار** دقت محتوایی را بر تعداد نتایج مقدم می‌داند:
+
+- موضوع پژوهش (فارسی یا انگلیسی) را به عبارت‌های جست‌وجوی علمی دوزبانه و مفاهیم معادل گسترش می‌دهد.
+- در صورت دسترسی آزاد به PDF، متن کامل بخش‌های کلیدی مقاله را بررسی می‌کند و در غیر این صورت به‌صورت شفاف بر اساس چکیده تصمیم می‌گیرد.
+- هیچ درصد تطابقی نمایش نمی‌دهد و مقاله‌ای را صرفاً برای پر کردن فهرست اضافه نمی‌کند؛ اگر هیچ مقاله مرتبطی پیدا نشود، نتیجه خالی نمایش داده می‌شود.
 
 ---
 
-## Installation and Setup
+## قابلیت‌های اصلی
 
-1. **Navigate to the project root folder** (where `package.json` is located).
+- **جست‌وجوی هم‌زمان در چند منبع علمی** فقط با وارد کردن دامنه سایت (بدون نیاز به آدرس پیچیده):
+  - **اتصال مستقیم به APIهای عمومی و رایگان**: `arxiv.org`، `pubmed.ncbi.nlm.nih.gov`، `europepmc.org`
+  - **نمایه آزاد OpenAlex (با Crossref به‌عنوان پشتیبان)**: `ieeexplore.ieee.org`، `springer.com`، `sciencedirect.com`، `sid.ir` و پشتیبانی از دامنه‌های شناخته‌شده مانند `acm.org`، `wiley.com`، `nature.com`، `mdpi.com`، `frontiersin.org`، `plos.org`، `civilica.com` و `magiran.com`
+  - **پشتیبانی از دامنه‌های دلخواه**: امکان اعتبارسنجی و افزودن سایت‌های علمی دیگر از صفحه جست‌وجو یا بخش مدیریت منابع.
+- **دریافت و تحلیل متن کامل PDF با پشتیبان خودکار**: فایل‌های PDF رایگان را (تا سقف ۱۴ مگابایت) دریافت کرده، هدر `%PDF-` را برای رد کردن صفحات اشتراکی/HTML بررسی می‌کند، بخش‌های کلیدی (چکیده/مقدمه، روش تحقیق، آزمایش‌ها/نتایج و بحث/نتیجه‌گیری) را استخراج می‌کند و وضعیت هر مقاله را به‌صورت شفاف **«بررسی‌شده بر اساس متن کامل»** یا **«بررسی‌شده بر اساس چکیده»** نمایش می‌دهد.
+- **پالایش معنایی دوزبانه (فارسی و انگلیسی)**: موضوعات و مقالات فارسی و انگلیسی را بر اساس معنای علمی در سمت سرور با Gemini API (مدل `gemini-3.5-flash-lite`) مقایسه کرده و برای هر مقاله تأییدشده یک توضیح کیفی کوتاه به زبان فارسی ارائه می‌دهد.
+- **سه سطح سخت‌گیری تحلیل**: **دقیق متعادل**، **سخت‌گیرانه** (پیش‌فرض) و **بسیار سخت‌گیرانه**.
+- **حذف هوشمند مقالات تکراری**: رکوردهای مشترک بین چند منبع را با استفاده از DOI، عنوان نرمال‌سازی‌شده فارسی/انگلیسی، شباهت واژگان عنوان، نزدیکی سال انتشار و اشتراک نام نویسندگان شناسایی و ادغام می‌کند؛ تمامی منابع پیدایش حفظ می‌شوند و نسخه دارای متن کامل در اولویت قرار می‌گیرد.
+- **نمایش زنده وضعیت اجرا**: در طول جست‌وجو، وضعیت هر منبع (در انتظار، در حال بررسی، تکمیل شده، با هشدار/محدودیت یا غیرقابل دسترس)، تعداد مقالات استخراج‌شده، مفاهیم معادل شناسایی‌شده و گزارش اجرای مراحل به‌صورت زنده نمایش داده می‌شود. خطای یک منبع مانع ادامه جست‌وجو در سایر منابع نمی‌شود.
+- **ذخیره‌سازی محلی تاریخچه**: موضوعات، تنظیمات، وضعیت منابع و مقالات تأییدشده در فایل `data/research_store.json` ذخیره می‌شوند و با بستن برنامه از بین نمی‌روند.
+- **خروجی Excel و CSV**:
+  - **Excel (`.xlsx`)**: فایل راست‌به‌چپ با دو برگه شامل مشخصات مقالات (با لینک قابل کلیک صفحه مقاله و PDF) و برگه توضیحات تحلیلی و DOI.
+  - **CSV (`.csv`)**: دارای `UTF-8 BOM` برای نمایش صحیح حروف فارسی در Microsoft Excel و پاک‌سازی‌شده در برابر تزریق فرمول.
+- **آزمایشگاه ارزیابی دقت (`ارزیابی دقت`)**: شامل ۸ سناریوی از پیش برچسب‌گذاری‌شده (مرتبط مستقیم، هم‌معنی، ذکر صرف در مقدمه، حوزه نامرتبط، مقایسه بین‌زبانی فارسی-انگلیسی و مقاله مروری) برای محاسبه **TP، TN، FP، FN، Precision، Recall و F1**.
+- **حفاظت‌های داخلی**: اعتبارسنجی دامنه‌ها و لینک‌ها برای جلوگیری از درخواست به نشانی‌های داخلی/ناامن، نگهداری کلید API فقط در سمت سرور، پاک‌سازی سلول‌های خروجی CSV و بررسی مجاز بودن پروتکل لینک‌ها (`http:` / `https:`).
 
-2. **Install dependencies**:
+---
+
+## پیش‌نیازها
+
+- **Node.js**: نسخه ۲۲ یا جدیدتر توصیه می‌شود. (در `package.json` فیلد `engines` تعریف نشده است؛ پروژه در این محیط با **Node.js `v22.24.0`** و **npm `10.9.9`** بررسی شده و اجرای دستور `npm start` از `node server.ts` استفاده می‌کند که نیازمند پشتیبانی داخلی Node.js 22+ از فایل‌های TypeScript است.)
+- **npm** (همراه با Node.js نصب می‌شود). فایل `bun.lock` نیز در ریشه پروژه موجود است، اما دستورات این راهنما بر اساس `npm` تنظیم شده‌اند.
+- **کلید Gemini API** (`GEMINI_API_KEY`): برای گسترش معنایی موضوع، ارزیابی محتوایی مقالات و اجرای آزمایشگاه ارزیابی دقت الزامی است.
+- **اتصال اینترنت**: برای ارتباط با APIهای عمومی علمی، دریافت PDFهای آزاد، بارگذاری فونت‌های `Vazirmatn` و `IBM Plex Mono` و فراخوانی Gemini API لازم است.
+
+---
+
+## نصب و راه‌اندازی
+
+1. **وارد پوشه اصلی پروژه شوید** (جایی که فایل `package.json` قرار دارد).
+
+2. **وابستگی‌ها را نصب کنید**:
    ```bash
    npm install
    ```
 
-3. **Create a `.env` file from the provided example**:
+3. **فایل `.env` را از روی فایل نمونه بسازید**:
 
-   On macOS/Linux (or Git Bash on Windows):
+   در macOS / Linux (یا Git Bash روی ویندوز):
    ```bash
    cp .env.example .env
    ```
 
-   On Windows PowerShell:
+   در Windows PowerShell:
    ```powershell
    Copy-Item .env.example .env
    ```
 
-4. **Configure your Gemini API key** inside `.env`:
+4. **کلید Gemini API خود را داخل فایل `.env` قرار دهید**:
    ```env
    GEMINI_API_KEY="YOUR_ACTUAL_GEMINI_API_KEY"
    ```
-   > Never commit your `.env` file or share your API key publicly. `.env*` files (except `.env.example`) are ignored by `.gitignore`.
+   > هرگز فایل `.env` یا کلید API واقعی خود را در مخازن عمومی قرار ندهید. فایل‌های `.env*` (به‌جز `.env.example`) در `.gitignore` مسدود شده‌اند.
 
-   If you are running this project inside Google AI Studio, configure `GEMINI_API_KEY` via **Settings > Secrets** instead of editing `.env` manually.
+   اگر پروژه را در **Google AI Studio** اجرا می‌کنید، کلید `GEMINI_API_KEY` را از بخش **Settings > Secrets** تنظیم کنید.
 
 ---
 
-## Running the Application
+## نحوه اجرای برنامه
 
-### Development Mode (recommended for local use)
-Starts the Express backend API and Vite frontend together on port `3000`:
+### حالت توسعه (پیشنهادی برای استفاده محلی)
+سرور Express و رابط کاربری Vite را به‌صورت هم‌زمان روی پورت `3000` اجرا می‌کند:
 ```bash
 npm run dev
 ```
-Open your browser at: `http://localhost:3000`
+سپس در مرورگر به نشانی `http://localhost:3000` بروید.
 
-### Production Build and Start
-1. Build the frontend assets into `dist/`:
+### ساخت و اجرا در حالت تولید (Production)
+1. فایل‌های نهایی رابط کاربری را در پوشه `dist/` بسازید:
    ```bash
    npm run build
    ```
-2. Start the server in production mode:
+2. سرور را در حالت تولید اجرا کنید:
 
-   On macOS/Linux (or Git Bash):
+   در macOS / Linux (یا Git Bash روی ویندوز):
    ```bash
    NODE_ENV=production npm start
    ```
 
-   On Windows PowerShell:
+   در Windows PowerShell:
    ```powershell
    $env:NODE_ENV="production"; npm start
    ```
-Open your browser at: `http://localhost:3000`
+سپس نشانی `http://localhost:3000` را در مرورگر باز کنید.
 
-### Other Available Scripts
-| Command | Action |
+### سایر اسکریپت‌های موجود
+| دستور | عملکرد |
 | :--- | :--- |
-| `npm run lint` | Runs TypeScript type checking (`tsc --noEmit`). |
-| `npm run preview` | Previews the built static frontend via Vite (does not start the `/api/*` backend server). |
-| `npm run clean` | Removes `dist` and `server.js` using `rm -rf` (POSIX/Git Bash; delete `dist` manually on Windows CMD/PowerShell). |
+| `npm run lint` | بررسی خطاهای TypeScript با دستور `tsc --noEmit` |
+| `npm run preview` | پیش‌نمایش فایل‌های ساخته‌شده رابط کاربری با Vite (سرور APIهای `/api/*` را اجرا نمی‌کند) |
+| `npm run clean` | حذف پوشه `dist` و فایل `server.js` با `rm -rf` (روی CMD/PowerShell ویندوز، پوشه `dist` را دستی پاک کنید) |
 
 ---
 
-## User Guide
+## راهنمای استفاده
 
-The application interface is entirely in **Persian (RTL)** and organized into six main sections accessible from the top navigation bar.
+رابط کاربری برنامه کاملاً فارسی و راست‌به‌چپ است و از نوار بالا به شش بخش اصلی دسترسی دارید:
 
-### 1. Home (`صفحه اصلی`)
-Displays an overview of the research workflow, counts of active sources and saved searches, quick access to the Quality Evaluation Lab, and your most recent searches.
+### ۱. صفحه اصلی
+نمای کلی روند تحلیل مقالات، تعداد منابع علمی فعال، تعداد جست‌وجوهای ذخیره‌شده، دسترسی سریع به آزمایشگاه ارزیابی دقت و فهرست آخرین جست‌وجوها.
 
-### 2. New Search (`جست‌وجوی جدید`)
-Follow the three-step form:
-1. **Select Sources (`۱. معرفی منابع علمی`)**: Check the scientific databases you want to search. To add an unlisted domain for the current search, type the domain (for example, `nature.com` or `mdpi.com`) and click **Add Domain (`افزودن دامنه`)**.
-2. **Define Your Topic (`۲. معرفی موضوع پژوهش`)**: Enter one research topic per search:
-   - **Title** (`عنوان موضوع پژوهش`): 3–300 characters, Persian or English.
-   - **Description** (`توضیحات تکمیلی و محدوده علمی`): 10–2000 characters explaining the problem, methods, or domain scope so irrelevant papers are filtered out.
-   - You can click **Insert Sample Topic (`درج موضوع نمونه`)** to try a built-in example.
-3. **Configure Filters (`۳. تنظیمات و فیلترهای جست‌وجو`)**:
-   - **Language**: Persian & English (`فارسی و انگلیسی`), English only (`فقط انگلیسی`), or Persian only (`فقط فارسی`).
-   - **Publication Year Range** (optional, Gregorian): Between `1950` and `2030`.
-   - **Article Types**: Journal (`پژوهشی`), Review (`مروری`), Conference (`کنفرانسی`), Case Study (`مطالعه موردی`), Preprint (`پیش‌چاپ`).
-   - **Strictness Level**: Balanced, Strict (default), or Very Strict.
-   - **Full-Text PDF Extraction**: Checked by default. Uncheck to evaluate abstracts only for faster runs.
-   - **Max Candidates per Source**: Select `6`, `10`, `14`, or `18` from the interface (the backend API accepts `5`–`20`).
+### ۲. جست‌وجوی جدید
+فرم جست‌وجو شامل سه مرحله است:
+1. **معرفی منابع علمی**: پایگاه‌های موردنظر را انتخاب کنید. برای افزودن یک دامنه جدید در همان جست‌وجو، نام دامنه (مثلاً `nature.com` یا `mdpi.com`) را وارد کرده و روی **«افزودن دامنه»** بزنید.
+2. **معرفی موضوع پژوهش**: در هر نوبت فقط یک موضوع تعریف می‌شود:
+   - **عنوان موضوع پژوهش**: بین ۳ تا ۳۰۰ نویسه (فارسی یا انگلیسی).
+   - **توضیحات تکمیلی و محدوده علمی**: بین ۱۰ تا ۲۰۰۰ نویسه شامل توضیح دقیق مسئله، روش یا کاربرد موردنظر تا موارد ظاهراً مشابه ولی نامرتبط حذف شوند.
+   - می‌توانید از دکمه **«درج موضوع نمونه»** برای امتحان سریع استفاده کنید.
+3. **تنظیمات و فیلترهای جست‌وجو**:
+   - **زبان مقالات**: فارسی و انگلیسی، فقط انگلیسی یا فقط فارسی.
+   - **بازه سال انتشار (اختیاری - میلادی)**: بین `1950` تا `2030`.
+   - **نوع مقالات مجاز**: پژوهشی (ژورنالی)، مروری، کنفرانسی، مطالعه موردی و پیش‌چاپ.
+   - **سطح سخت‌گیری تحلیل معنایی**: دقیق متعادل، سخت‌گیرانه (پیش‌فرض) یا بسیار سخت‌گیرانه.
+   - **دریافت و تحلیل متن کامل PDFهای رایگان**: به‌صورت پیش‌فرض فعال است؛ برای اجرای سریع‌تر فقط روی چکیده‌ها می‌توانید آن را غیرفعال کنید.
+   - **سقف نامزدها از هر منبع**: انتخاب میان `6`، `10`، `14` یا `18` در رابط کاربری (سمت سرور بازه `5` تا `20` را می‌پذیرد).
 
-Click **Start Search & Content Analysis (`شروع جست‌وجو و تحلیل محتوا`)**. A live progress panel will display updates for each source, discovered equivalent concepts, and an execution log. You can cancel an active run at any time with **Stop Search (`توقف جست‌وجو`)**.
+با زدن **«شروع جست‌وجو و تحلیل محتوا»**، وضعیت زنده هر منبع، مفاهیم علمی معادل و گزارش مراحل نمایش داده می‌شود و هر لحظه می‌توانید با دکمه **«توقف جست‌وجو»** اجرا را متوقف کنید.
 
-#### Example Input
-- **Title**: `Application of Deep Learning in Medical Image Processing`
-- **Description**: `مقالات مرتبط با استفاده از شبکه‌های عصبی عمیق برای تحلیل تصاویر پزشکی، تشخیص بیماری‌ها و پردازش تصاویر MRI و CT.`
-- **Sources**: `arxiv.org`, `pubmed.ncbi.nlm.nih.gov`
-- **Strictness**: Strict
+#### مثال ورودی
+- **عنوان**: `Application of Deep Learning in Medical Image Processing`
+- **توضیحات**: `مقالات مرتبط با استفاده از شبکه‌های عصبی عمیق برای تحلیل تصاویر پزشکی، تشخیص بیماری‌ها و پردازش تصاویر MRI و CT.`
+- **منابع**: `arxiv.org` و `pubmed.ncbi.nlm.nih.gov`
+- **سطح سخت‌گیری**: سخت‌گیرانه
 
-#### Example Output (per verified paper)
-Each accepted paper shows:
-- Analysis basis (`بررسی‌شده بر اساس متن کامل` or `بررسی‌شده بر اساس چکیده`), article type, language, and publication year
-- Full title (linked to the article page), authors, source(s), venue, and DOI (when available)
-- Qualitative Persian rationale explaining why its content matches your topic
-- Extracted sections and page count (for full-text-analyzed papers)
-- Buttons for **Article Page (`صفحه مقاله`)**, **Download PDF (`دریافت PDF`)** (when freely available), and **Read Abstract (`مطالعه چکیده`)**
+#### مثال خروجی (برای هر مقاله تأییدشده)
+- وضعیت بررسی محتوا (`بررسی‌شده بر اساس متن کامل` یا `بررسی‌شده بر اساس چکیده`)، نوع مقاله، زبان و سال انتشار
+- عنوان کامل (لینک‌شده به صفحه اصلی مقاله)، نویسندگان، منبع/منابع، نشریه یا کنفرانس و DOI (در صورت وجود)
+- جمع‌بندی محتوایی به فارسی درباره دلیل ارتباط واقعی مقاله با موضوع
+- بخش‌های بررسی‌شده و تعداد صفحات (برای مقالات تحلیل‌شده با متن کامل)
+- دکمه‌های **صفحه مقاله**، **دریافت PDF** (در صورت رایگان بودن) و **مطالعه چکیده**
 
-From the Results page, you can filter by **All**, **Full Text**, or **Abstract Only**, inspect per-source run details, and download **Excel (`.xlsx`)** or **CSV (`.csv`)** reports.
+در صفحه نتایج همچنین می‌توانید بر اساس **همه نتایج**، **متن کامل** یا **فقط چکیده** فیلتر کنید، گزارش وضعیت منابع را ببینید و خروجی **Excel (`.xlsx`)** یا **CSV (`.csv`)** دریافت کنید.
 
-### 3. History (`تاریخچه`)
-Lists all saved searches with date, verified count, full-text count, strictness level, and searched domains. From here you can reopen results, export Excel or CSV directly, delete an individual record, or clear the entire history (with inline confirmation).
+### ۳. تاریخچه
+نمایش تمامی جست‌وجوهای ذخیره‌شده همراه با تاریخ، تعداد مقالات تأییدشده، تعداد متن کامل، سطح سخت‌گیری و منابع بررسی‌شده. امکان باز کردن مجدد نتایج، خروجی مستقیم Excel/CSV، حذف یک جست‌وجو یا پاک‌سازی کل تاریخچه (با تأیید درون‌صفحه‌ای) فراهم است.
 
-### 4. Sources Manager (`مدیریت منابع`)
-Manage your persistent list of scientific sources:
-- Add a new domain with an optional display label and note.
-- Toggle whether each source is enabled by default on the New Search page.
-- Delete sources you no longer need.
+### ۴. مدیریت منابع
+افزودن دامنه جدید (با نام نمایشی و یادداشت اختیاری)، فعال یا غیرفعال کردن پیش‌فرض منابع و حذف دامنه‌های دلخواه.
 
-**Default sources seeded on first run:**
-| Domain | Label | Default State | Retrieval Method |
+**منابع پیش‌فرض در اولین اجرا:**
+| دامنه | نام نمایشی | وضعیت پیش‌فرض | روش بازیابی |
 | :--- | :--- | :--- | :--- |
-| `arxiv.org` | arXiv | Enabled | arXiv Public Atom API |
-| `pubmed.ncbi.nlm.nih.gov` | PubMed | Enabled | NCBI PubMed E-utilities API |
-| `europepmc.org` | Europe PMC | Enabled | Europe PMC REST API |
-| `ieeexplore.ieee.org` | IEEE Xplore | Enabled | OpenAlex (+ Crossref fallback) |
-| `springer.com` | Springer | Enabled | OpenAlex (+ Crossref fallback) |
-| `sciencedirect.com` | ScienceDirect | Disabled | OpenAlex (+ Crossref fallback) |
-| `sid.ir` | SID (مقالات فارسی) | Disabled | OpenAlex (+ Crossref fallback) |
+| `arxiv.org` | arXiv | فعال | arXiv Public Atom API |
+| `pubmed.ncbi.nlm.nih.gov` | PubMed | فعال | NCBI PubMed E-utilities API |
+| `europepmc.org` | Europe PMC | فعال | Europe PMC REST API |
+| `ieeexplore.ieee.org` | IEEE Xplore | فعال | OpenAlex (+ پشتیبان Crossref) |
+| `springer.com` | Springer | فعال | OpenAlex (+ پشتیبان Crossref) |
+| `sciencedirect.com` | ScienceDirect | غیرفعال | OpenAlex (+ پشتیبان Crossref) |
+| `sid.ir` | SID (مقالات فارسی) | غیرفعال | OpenAlex (+ پشتیبان Crossref) |
 
-### 5. Evaluation Lab (`ارزیابی دقت`)
-Select a strictness level and click **Run Evaluation (`اجرای آزمون ارزیابی`)** to test the semantic evaluator against 8 pre-labeled Persian and English scenarios. The app calculates **Precision**, **Recall**, **F1**, and the confusion counts (**TP**, **TN**, **FP**, **FN**), alongside a case-by-case table showing each expected label, system decision, and explanation.
+### ۵. ارزیابی دقت
+سطح سخت‌گیری را انتخاب کرده و روی **«اجرای آزمون ارزیابی»** بزنید تا موتور تحلیل معنایی روی ۸ سناریوی از پیش برچسب‌گذاری‌شده فارسی و انگلیسی آزمایش شود و معیارهای **Precision**، **Recall**، **F1** و مقادیر **TP، TN، FP، FN** به همراه توضیح تک‌تک موارد نمایش داده شود.
 
-### 6. Settings (`تنظیمات`)
-Save your preferred defaults for language, strictness level, full-text PDF extraction, and maximum candidates per source. Settings persist in `data/research_store.json`.
+### ۶. تنظیمات
+تغییر و ذخیره مقادیر پیش‌فرض زبان، سطح سخت‌گیری، تحلیل متن کامل PDF و سقف نامزدها در هر منبع.
 
 ---
 
-## Configuration & Environment Variables
+## تنظیمات و متغیرهای محیطی
 
-| Variable | Required | Default | Description |
+| متغیر | الزامی | مقدار پیش‌فرض | توضیح |
 | :--- | :--- | :--- | :--- |
-| `GEMINI_API_KEY` | Yes | None | Google Gemini API key used **server-side only** by `server/semanticEngine.ts` (model: `gemini-3.5-flash-lite`). Obtain one from Google AI Studio. |
-| `PORT` | No | `3000` | Port on which the Express server listens (`0.0.0.0`). |
-| `NODE_ENV` | No | Development | Set to `production` to serve built static files from `dist/` instead of Vite dev middleware. |
-| `DISABLE_HMR` | No | Unset | Read by `vite.config.ts`; set to `true` to disable Vite HMR and file watching. |
-| `APP_URL` | No | None | Listed in `.env.example` for hosted environments (e.g., AI Studio); not read directly by the app's source code. |
+| `GEMINI_API_KEY` | بله | ندارد | کلید سرویس Google Gemini که فقط در سمت سرور (`server/semanticEngine.ts`) با مدل `gemini-3.5-flash-lite` استفاده می‌شود. |
+| `PORT` | خیر | `3000` | پورتی که سرور Express روی آن گوش می‌دهد (`0.0.0.0`). |
+| `NODE_ENV` | خیر | حالت توسعه | با مقدار `production`، فایل‌های ساخته‌شده از پوشه `dist/` سرو می‌شوند. |
+| `DISABLE_HMR` | خیر | تنظیم‌نشده | در `vite.config.ts` خوانده می‌شود؛ با مقدار `true` ویژگی HMR و نظارت بر فایل‌ها غیرفعال می‌شود. |
+| `APP_URL` | خیر | ندارد | در `.env.example` برای محیط‌های میزبانی (مانند AI Studio) آمده است؛ در کد منبع برنامه مستقیماً خوانده نمی‌شود. |
 
-### Where Data Is Stored
-All application data is stored locally in:
-- `data/research_store.json` (created automatically on first launch; stores sources, search history, default settings, and up to the 20 latest evaluation reports).
+### محل ذخیره‌سازی داده‌ها
+تمام اطلاعات برنامه به‌صورت محلی در فایل زیر ذخیره می‌شوند:
+- `data/research_store.json` (در اولین اجرا به‌صورت خودکار ایجاد می‌شود و منابع، تاریخچه جست‌وجوها، تنظیمات پیش‌فرض و حداکثر ۲۰ گزارش آخر ارزیابی را نگه می‌دارد).
 
 ---
 
-## Common Errors and Troubleshooting
+## خطاهای رایج و راه‌حل آن‌ها
 
-| Error / Issue | Cause | How to Fix |
+| خطا / مشکل | علت احتمالی | راه‌حل |
 | :--- | :--- | :--- |
-| Missing or invalid API key message (`کلید دسترسی سرویس تحلیل معنایی...`) | `GEMINI_API_KEY` is unset, empty, or rejected (HTTP 401/403). | Add a valid key to `.env` (local) or **Settings > Secrets** (hosted) and restart the server. |
-| Rate limit / quota error (`429`) | The Gemini API free-tier daily or per-minute limit has been reached. | Wait for the quota window to reset, reduce **Max Candidates per Source**, or use a key with higher quota. |
-| Stream interrupted / `Error in input stream` | Network drop, proxy timeout, or stalled upstream request during a search. | Check your internet connection, retry with fewer sources/candidates, or disable full-text PDF downloads temporarily. |
-| A source shows **Unreachable** (`غیرقابل دسترس`) | Temporary outage, rate limit, or network block on that external API. | Other selected sources continue normally. Verify your internet connection and re-run later. |
-| Invalid domain error | Input is empty, an IP address, `localhost`/internal address, or malformed hostname. | Enter a public domain name only (e.g., `springer.com` or `arxiv.org`). |
-| PDF could not be extracted | The link returned a paywall/HTML page (missing `%PDF-`), exceeded 14 MB, timed out (13s), or is a scanned image PDF. | Expected behavior—the system automatically falls back to abstract-only analysis and still keeps the article page link. |
-| Zero results returned | No retrieved papers met the strict semantic relevance rules (or filters were too narrow). | Refine your topic description, broaden the year range, enable additional sources, or switch strictness from Very Strict to Strict/Balanced. |
-| `npm start` fails on older Node.js | Node.js versions older than 22 do not execute `.ts` files natively with `node server.ts`. | Upgrade to Node.js 22+, or run the app with `npm run dev` (which uses `tsx`). |
-| `npm run clean` fails on Windows CMD/PowerShell | `rm -rf` is a Unix command. | Run inside Git Bash/WSL, or manually delete the `dist` folder. |
-| Port `3000` already in use | Another process is listening on port `3000`. | Stop the conflicting process or start with another port, e.g., `PORT=3001 npm run dev`. |
+| خطای نبودن یا نامعتبر بودن کلید API | متغیر `GEMINI_API_KEY` مقداردهی نشده یا نامعتبر است (خطای 401/403). | کلید معتبر را در فایل `.env` (اجرای محلی) یا **Settings > Secrets** (محیط میزبانی) قرار دهید و سرور را دوباره راه‌اندازی کنید. |
+| خطای سهمیه (`429`) | سهمیه رایگان روزانه یا لحظه‌ای Gemini API پر شده است. | کمی صبر کنید، سقف نامزدها از هر منبع را کمتر کنید یا از کلیدی با سهمیه بالاتر استفاده کنید. |
+| قطع جریان داده / `Error in input stream` | قطع اتصال شبکه، وقفه پروکسی یا زمان طولانی درخواست. | اتصال اینترنت را بررسی کنید، با تعداد منابع یا نامزدهای کمتر دوباره امتحان کنید یا موقتاً دریافت PDF را غیرفعال نمایید. |
+| نمایش وضعیت **غیرقابل دسترس** برای یک منبع | اختلال موقت، محدودیت نرخ یا مسدود بودن API آن منبع. | جست‌وجو در سایر منابع به‌صورت عادی ادامه می‌یابد؛ اتصال اینترنت را بررسی کرده و بعداً دوباره امتحان کنید. |
+| خطای نامعتبر بودن دامنه | ورود آدرس IP، `localhost`/دامنه داخلی یا فرمت اشتباه. | فقط نام یک دامنه عمومی معتبر مانند `springer.com` یا `arxiv.org` را وارد کنید. |
+| عدم استخراج متن PDF | لینک به صفحه اشتراکی/HTML اشاره می‌کند (فاقد هدر `%PDF-`)، حجم فایل بالای ۱۴ مگابایت است، زمان دانلود بیش از ۱۳ ثانیه شده یا PDF اسکن‌شده است. | رفتار طبیعی است؛ سیستم به‌صورت خودکار تحلیل را بر اساس چکیده انجام داده و لینک صفحه مقاله را حفظ می‌کند. |
+| نمایش نتیجه خالی (صفر مقاله) | هیچ‌یک از مقالات دریافت‌شده معیارهای سخت‌گیرانه ارتباط محتوایی را برآورده نکردند. | توضیحات موضوع را دقیق‌تر کنید، بازه سال را گسترده‌تر نمایید، منابع بیشتری را فعال کنید یا سطح سخت‌گیری را به «دقیق متعادل» تغییر دهید. |
+| خطای `npm start` روی نسخه‌های قدیمی Node.js | نسخه‌های قدیمی‌تر از ۲۲ فایل‌های `.ts` را مستقیماً اجرا نمی‌کنند. | Node.js را به نسخه ۲۲ یا بالاتر ارتقا دهید یا برنامه را با `npm run dev` اجرا کنید. |
+| خطای `npm run clean` در CMD/PowerShell ویندوز | دستور `rm -rf` مخصوص محیط‌های Unix است. | دستور را در Git Bash/WSL اجرا کنید یا پوشه `dist` را به‌صورت دستی حذف نمایید. |
+| اشغال بودن پورت `3000` | برنامه دیگری از پورت `3000` استفاده می‌کند. | آن برنامه را ببندید یا سرور را روی پورت دیگری اجرا کنید؛ مثلاً: `PORT=3001 npm run dev`. |
 
 ---
 
-## Known Limitations
+## محدودیت‌های فعلی
 
-- **Web application only**: There is no standalone Windows `.exe` installer, Python/PySide6 desktop UI, or SQLite database in this repository.
-- **Cloud AI dependency**: Semantic analysis and query expansion require an active internet connection and `GEMINI_API_KEY` (calling `gemini-3.5-flash-lite`). Offline/local open-source embedding models (such as Sentence-Transformers) are not implemented here.
-- **Persian-only UI**: The web interface is strictly Persian (RTL); an English UI toggle is not implemented.
-- **Publisher access restrictions**: Sites like `ieeexplore.ieee.org`, `springer.com`, `sciencedirect.com`, `sid.ir`, and `civilica.com` are searched through free public metadata indexes (OpenAlex and Crossref fallback). The app does not scrape restricted pages, solve CAPTCHAs, or bypass paywalls/authentication, so full-text PDFs are only available for open-access copies.
-- **No OCR for scanned PDFs**: PDFs without selectable text fall back to abstract-only analysis.
-- **Candidate analysis cap**: After deduplication and preliminary concept ranking, at most **32** candidate papers per search undergo deep PDF extraction and semantic verification (processed in batches of 8).
-- **Single-user local JSON storage**: Data is saved in `data/research_store.json` without user accounts, authentication, or multi-user cloud synchronization. Note that `data/` is not currently listed in `.gitignore`.
-- **Fixed evaluation benchmark set**: The Evaluation Lab runs 8 built-in labeled scenarios; adding custom benchmark cases through the UI is not currently supported.
-- **No built-in automated test script**: `package.json` does not define an `npm test` script.
-- **No browser automation (Playwright)**: JavaScript-heavy dynamic sites without public APIs are not scraped.
+- **فقط نسخه وب**: در این مخزن فایل اجرایی مستقل ویندوز (`.exe`)، رابط دسکتاپ Python/PySide6 یا دیتابیس SQLite وجود ندارد.
+- **وابستگی به سرویس ابری AI**: تحلیل معنایی و گسترش مفاهیم نیازمند اتصال اینترنت و `GEMINI_API_KEY` (مدل `gemini-3.5-flash-lite`) است. مدل‌های آفلاین/محلی متن‌باز مانند Sentence-Transformers در این کد پیاده‌سازی نشده‌اند.
+- **رابط کاربری فقط فارسی**: امکان تغییر زبان رابط کاربری به انگلیسی وجود ندارد.
+- **محدودیت دسترسی ناشران**: منابعی مانند `ieeexplore.ieee.org`، `springer.com`، `sciencedirect.com`، `sid.ir` و `civilica.com` از طریق نمایه‌های آزاد عمومی (OpenAlex و Crossref) جست‌وجو می‌شوند؛ هیچ محدودیت اشتراک، احراز هویت یا CAPTCHA دور زده نمی‌شود و PDF فقط برای مقالات دارای دسترسی آزاد دریافت می‌گردد.
+- **عدم پشتیبانی از OCR**: فایل‌های PDF اسکن‌شده (فاقد متن قابل انتخاب) به‌صورت خودکار به بررسی بر اساس چکیده منتقل می‌شوند.
+- **سقف بررسی عمیق در هر جست‌وجو**: پس از حذف تکراری‌ها و مرتب‌سازی اولیه، حداکثر **۳۲** مقاله نامزد در هر جست‌وجو (در دسته‌های ۸تایی) وارد مرحله استخراج PDF و تحلیل معنایی می‌شوند.
+- **ذخیره‌سازی تک‌کاربره محلی**: داده‌ها بدون سیستم حساب کاربری، احراز هویت یا همگام‌سازی ابری در فایل `data/research_store.json` ذخیره می‌شوند. (توجه: پوشه `data/` در حال حاضر داخل `.gitignore` قرار ندارد.)
+- **مجموعه ثابت در آزمایشگاه ارزیابی**: بخش ارزیابی دقت فعلاً ۸ سناریوی از پیش تعریف‌شده را اجرا می‌کند و افزودن سناریوی سفارشی از رابط کاربری پشتیبانی نمی‌شود.
+- **نبود اسکریپت تست خودکار**: اسکریپت `npm test` در `package.json` تعریف نشده است.
+- **عدم استفاده از Playwright**: صفحات وب پویای فاقد API عمومی اسکرپ نمی‌شوند.
 
 ---
 
-## Project Structure
+## ساختار پروژه
 
 ```text
 .
-├── .env.example                 # Template for environment variables
-├── index.html                   # Persian RTL HTML entry point and fonts
-├── package.json                 # Dependencies and npm scripts
-├── server.ts                    # Express server, API routes, SSE stream, and Vite integration
+├── .env.example                 # فایل نمونه متغیرهای محیطی
+├── index.html                   # صفحه ورودی HTML راست‌به‌چپ فارسی و فونت‌ها
+├── package.json                 # وابستگی‌ها و اسکریپت‌های npm
+├── server.ts                    # سرور Express، مسیرهای API، جریان SSE و اتصال Vite
 ├── shared/
-│   └── types.ts                 # Shared TypeScript interfaces for client and server
+│   └── types.ts                 # تعاریف مشترک TypeScript بین کلاینت و سرور
 ├── server/
-│   ├── connectors/              # arXiv, PubMed, Europe PMC, OpenAlex, and Crossref connectors
-│   ├── deduplicator.ts          # Multi-signal duplicate detection and merging
-│   ├── evaluator.ts             # Built-in 8-case Precision / Recall / F1 benchmark lab
-│   ├── exportManager.ts         # RTL Excel (.xlsx) and UTF-8 BOM CSV exporters
-│   ├── pdfExtractor.ts          # Safe PDF download, %PDF- validation, and section sampling
-│   ├── searchOrchestrator.ts    # End-to-end streaming search pipeline
-│   ├── security.ts              # Domain normalization, SSRF-safe fetching, and CSV sanitization
-│   ├── semanticEngine.ts        # Server-side Gemini API query expansion and relevance evaluation
-│   └── storage.ts               # Atomic JSON persistence (data/research_store.json)
+│   ├── connectors/              # رابط‌های arXiv، PubMed، Europe PMC، OpenAlex و Crossref
+│   ├── deduplicator.ts          # تشخیص و ادغام چندمعیاری مقالات تکراری
+│   ├── evaluator.ts             # آزمایشگاه ارزیابی دقت (Precision / Recall / F1)
+│   ├── exportManager.ts         # تولید خروجی Excel (.xlsx) راست‌به‌چپ و CSV با UTF-8 BOM
+│   ├── pdfExtractor.ts          # دانلود امن PDF، بررسی %PDF- و استخراج بخش‌های کلیدی
+│   ├── searchOrchestrator.ts    # هماهنگ‌کننده جریانی مراحل جست‌وجو
+│   ├── security.ts              # اعتبارسنجی دامنه، محافظت از درخواست‌های خارجی و پاک‌سازی CSV
+│   ├── semanticEngine.ts        # گسترش معنایی و ارزیابی محتوایی با Gemini API در سمت سرور
+│   └── storage.ts               # ذخیره‌سازی اتمی در فایل data/research_store.json
 └── src/
-    ├── App.tsx                  # Main application layout and page routing
-    ├── index.css                # Tailwind v4 configuration and Vazirmatn font setup
-    ├── lib/                     # Typed API client (with SSE parsing) and Persian UI labels
-    └── components/              # Home, Search, Results, History, Sources, Evaluation, Settings, TopNav
+    ├── App.tsx                  # ساختار اصلی و ناوبری صفحات برنامه
+    ├── index.css                # پیکربندی Tailwind v4 و فونت Vazirmatn
+    ├── lib/                     # کلاینت تایپ‌شده API (همراه با خواندن SSE) و برچسب‌های فارسی
+    └── components/              # صفحات خانه، جست‌وجو، نتایج، تاریخچه، منابع، ارزیابی و تنظیمات
 ```
