@@ -1,0 +1,6 @@
+{
+  "name": "پژوهش‌یار — جست‌وجوگر هوشمند مقالات علمی",
+  "description": "سامانه جست‌وجو، استخراج متن کامل، تحلیل معنایی دوزبانه فارسی و انگلیسی و پالایش دقیق مقالات علمی از منابع معتبر دانشگاهی.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

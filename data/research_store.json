@@ -1,0 +1,75 @@
+{
+  "sources": [
+    {
+      "id": "src-arxiv",
+      "domain": "arxiv.org",
+      "label": "arXiv",
+      "enabled": true,
+      "connectorType": "arxiv",
+      "note": "دسترسی آزاد و مستقیم به مقالات و فایل‌های PDF علوم رایانه، هوش مصنوعی، فیزیک و ریاضیات.",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "src-pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "label": "PubMed",
+      "enabled": true,
+      "connectorType": "pubmed",
+      "note": "پایگاه معتبر علوم پزشکی و زیست‌پزشکی؛ PDFهای آزاد از طریق PubMed Central دریافت می‌شوند.",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "src-europepmc",
+      "domain": "europepmc.org",
+      "label": "Europe PMC",
+      "enabled": true,
+      "connectorType": "europepmc",
+      "note": "مخزن مقالات علمی با دسترسی آزاد و لینک مستقیم PDF برای مقالات Open Access.",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "src-ieee",
+      "domain": "ieeexplore.ieee.org",
+      "label": "IEEE Xplore",
+      "enabled": true,
+      "connectorType": "openalex",
+      "note": "جست‌وجو از طریق نمایه آزاد OpenAlex با پیشوند DOI ناشر IEEE؛ فایل PDF اغلب نیازمند اشتراک دانشگاهی است.",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "src-springer",
+      "domain": "springer.com",
+      "label": "Springer",
+      "enabled": true,
+      "connectorType": "openalex",
+      "note": "جست‌وجو از طریق نمایه آزاد OpenAlex با پیشوند DOI ناشر Springer.",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "src-sciencedirect",
+      "domain": "sciencedirect.com",
+      "label": "ScienceDirect",
+      "enabled": false,
+      "connectorType": "openalex",
+      "note": "جست‌وجوی فراداده مقالات Elsevier از طریق نمایه آزاد OpenAlex؛ متن کامل اکثراً اشتراکی است.",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "src-sid",
+      "domain": "sid.ir",
+      "label": "SID (مقالات فارسی)",
+      "enabled": false,
+      "connectorType": "openalex",
+      "note": "جست‌وجوی مقالات فارسی نمایه‌شده در پایگاه‌های آزاد علمی.",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    }
+  ],
+  "searches": [],
+  "settings": {
+    "defaultStrictness": "strict",
+    "defaultMaxCandidatesPerSource": 10,
+    "defaultTryFullTextPdf": true,
+    "defaultLanguage": "both"
+  },
+  "evaluations": []
+}
