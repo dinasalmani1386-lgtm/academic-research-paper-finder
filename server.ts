@@ -1,6 +1,8 @@
-import 'dotenv/config';
+import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 import express from 'express';
 import { z } from 'zod';
 import { resolveConnectorName } from './server/connectors/index.ts';
@@ -8,6 +10,7 @@ import { BENCHMARK_EVALUATION_CASES, runQualityEvaluation } from './server/evalu
 import { generateCsvString, generateExcelBuffer } from './server/exportManager.ts';
 import { executeResearchSearch } from './server/searchOrchestrator.ts';
 import { normalizeDomain } from './server/security.ts';
+import { getConfiguredModelName, isGeminiApiKeyConfigured } from './server/semanticEngine.ts';
 import {
   addSource,
   clearAllSearches,
@@ -23,12 +26,46 @@ import {
   updateSource,
 } from './server/storage.ts';
 
+function loadEnvFiles(): void {
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const candidateDirs = Array.from(new Set([currentDir, process.cwd()]));
+  const fileNames = ['.env', '.env.local'];
+
+  for (const dir of candidateDirs) {
+    for (const fileName of fileNames) {
+      const envPath = path.resolve(dir, fileName);
+      if (!fs.existsSync(envPath)) continue;
+      try {
+        // Strip UTF-8 BOM (often added by Windows Notepad) so GEMINI_API_KEY is parsed cleanly
+        const raw = fs.readFileSync(envPath, 'utf-8').replace(/^\uFEFF/, '');
+        const parsed = dotenv.parse(raw);
+        for (const [rawKey, rawValue] of Object.entries(parsed)) {
+          const key = rawKey.replace(/^\uFEFF/, '').trim();
+          if (!key) continue;
+          // Preserve real environment variables injected by hosting platforms or shell
+          if (process.env[key] === undefined || process.env[key]?.trim() === '') {
+            process.env[key] = rawValue.trim();
+          }
+        }
+      } catch {
+        // Ignore unreadable env file
+      }
+    }
+  }
+}
+
+loadEnvFiles();
+
 const app = express();
 app.use(express.json({ limit: '1mb' }));
 
-// Health check
+// Health check (never exposes any secret values)
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true });
+  res.json({
+    ok: true,
+    geminiConfigured: isGeminiApiKeyConfigured(),
+    model: getConfiguredModelName(),
+  });
 });
 
 // Sources CRUD
@@ -365,7 +402,11 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
+    const keyState = isGeminiApiKeyConfigured()
+      ? `configured (model: ${getConfiguredModelName()})`
+      : 'MISSING (set GEMINI_API_KEY in .env or environment variables)';
     console.log(`Academic Research Finder server listening on http://localhost:${PORT}`);
+    console.log(`Gemini API key status: ${keyState}`);
   });
 }
 

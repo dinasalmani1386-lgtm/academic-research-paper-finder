@@ -8,41 +8,123 @@ import type {
 } from '../shared/types.ts';
 
 let cachedClient: GoogleGenAI | null = null;
+let cachedApiKey: string | null = null;
 
-const SEMANTIC_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_SEMANTIC_MODEL = 'gemini-3.5-flash-lite';
+
+const PLACEHOLDER_KEYS = new Set([
+  'MY_GEMINI_API_KEY',
+  'YOUR_GEMINI_API_KEY',
+  'YOUR_ACTUAL_GEMINI_API_KEY',
+  'YOUR_API_KEY',
+  'REPLACE_ME',
+]);
+
+function readCleanApiKey(): string | null {
+  const raw = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY ?? '';
+  const cleaned = raw
+    .replace(/[\uFEFF\u200B\u200C\u200D]/g, '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .trim();
+
+  if (!cleaned || PLACEHOLDER_KEYS.has(cleaned.toUpperCase())) {
+    return null;
+  }
+  return cleaned;
+}
+
+export function isGeminiApiKeyConfigured(): boolean {
+  return readCleanApiKey() !== null;
+}
+
+export function getConfiguredModelName(): string {
+  const configured = process.env.GEMINI_MODEL?.trim();
+  return configured || DEFAULT_SEMANTIC_MODEL;
+}
 
 function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = readCleanApiKey();
   if (!apiKey) {
-    throw new Error('کلید دسترسی سرویس تحلیل معنایی در تنظیمات محیطی سرور مقداردهی نشده است.');
+    throw new Error(
+      'کلید GEMINI_API_KEY تنظیم نشده یا هنوز مقدار نمونه است. روی سیستم شخصی، یک فایل .env (یا .env.local) کنار package.json بسازید، مقدار واقعی کلید را قرار دهید و سرور را دوباره اجرا کنید.'
+    );
   }
-  if (!cachedClient) {
+  if (!cachedClient || cachedApiKey !== apiKey) {
     cachedClient = new GoogleGenAI({
       apiKey,
       httpOptions: {
         headers: { 'User-Agent': 'aistudio-build' },
-        timeout: 25000,
+        timeout: 30000,
       },
     });
+    cachedApiKey = apiKey;
   }
   return cachedClient;
 }
 
+function parseJsonResponse<T>(rawText: string | undefined, emptyErrorMsg: string): T {
+  const trimmed = rawText?.trim();
+  if (!trimmed) {
+    throw new Error(emptyErrorMsg);
+  }
+  const withoutFences = trimmed
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(withoutFences) as T;
+}
+
 function formatGeminiError(err: unknown): Error {
   const rawMessage = err instanceof Error ? err.message : String(err);
+  const causeMsg =
+    err instanceof Error && err.cause instanceof Error ? err.cause.message : '';
+  const combined = `${rawMessage} ${causeMsg}`.trim();
+  const lower = combined.toLowerCase();
   const status = (err as { status?: number })?.status;
 
-  if (status === 429 || rawMessage.includes('429') || rawMessage.toLowerCase().includes('rate limit') || rawMessage.toLowerCase().includes('quota')) {
+  if (lower.includes('location is not supported') || lower.includes('user location')) {
     return new Error(
-      'سهمیه روزانه یا لحظه‌ای سرویس تحلیل معنایی تکمیل شده است (خطای 429). لطفاً کمی بعد دوباره تلاش کنید یا کلید دارای سهمیه بیشتر را در بخش Settings > Secrets تنظیم کنید.'
+      'دسترسی به Gemini API از موقعیت جغرافیایی فعلی امکان‌پذیر نیست. در اجرای محلی، از فعال بودن VPN/پروکسی برای ترمینال (Node.js) مطمئن شوید و دوباره تلاش کنید.'
     );
   }
-  if (status === 403 || status === 401 || rawMessage.includes('API_KEY_INVALID') || rawMessage.includes('PERMISSION_DENIED')) {
+  if (
+    lower.includes('enotfound') ||
+    lower.includes('econnrefused') ||
+    lower.includes('econnreset') ||
+    lower.includes('fetch failed') ||
+    lower.includes('und_err') ||
+    lower.includes('network')
+  ) {
     return new Error(
-      'کلید دسترسی سرویس تحلیل معنایی نامعتبر است یا مجوز ندارد. لطفاً بخش Settings > Secrets را بررسی کنید.'
+      'اتصال شبکه به سرورهای Google Gemini برقرار نشد. اینترنت و تنظیمات VPN/پروکسی سیستم (به‌ویژه عبور ترافیک ترمینال/Node.js) را بررسی کنید.'
     );
   }
-  if (rawMessage.toLowerCase().includes('timeout') || rawMessage.toLowerCase().includes('abort')) {
+  if (status === 429 || rawMessage.includes('429') || lower.includes('rate limit') || lower.includes('quota')) {
+    return new Error(
+      'سهمیه روزانه یا لحظه‌ای سرویس تحلیل معنایی تکمیل شده است (خطای 429). لطفاً کمی بعد دوباره تلاش کنید یا از کلیدی با سهمیه بیشتر استفاده کنید.'
+    );
+  }
+  if (status === 404 || lower.includes('not found') || lower.includes('model')) {
+    if (status === 404 || lower.includes('model not found') || lower.includes('not supported')) {
+      return new Error(
+        `مدل تنظیم‌شده (${getConfiguredModelName()}) برای این کلید در دسترس نیست (خطای 404). می‌توانید متغیر GEMINI_MODEL را در فایل .env تنظیم کنید.`
+      );
+    }
+  }
+  if (
+    status === 400 ||
+    status === 401 ||
+    status === 403 ||
+    rawMessage.includes('API_KEY_INVALID') ||
+    rawMessage.includes('PERMISSION_DENIED') ||
+    lower.includes('api key')
+  ) {
+    return new Error(
+      'کلید GEMINI_API_KEY نامعتبر است یا مجوز دسترسی ندارد. مقدار واقعی کلید را در فایل .env (کنار package.json) بررسی کرده، پس از ذخیره سرور را مجدداً اجرا کنید و در صورت محدودیت منطقه‌ای از فعال بودن VPN/پروکسی ترمینال مطمئن شوید.'
+    );
+  }
+  if (lower.includes('timeout') || lower.includes('abort')) {
     return new Error('زمان پاسخ‌دهی سرویس تحلیل معنایی به پایان رسید. لطفاً دوباره تلاش کنید.');
   }
   return new Error(`خطا در سرویس تحلیل معنایی: ${rawMessage}`);
@@ -78,7 +160,7 @@ export async function expandResearchQuery(
   let interaction;
   try {
     interaction = await ai.interactions.create({
-      model: SEMANTIC_MODEL,
+      model: getConfiguredModelName(),
       input: prompt,
       system_instruction:
         'You are an academic information retrieval specialist fluent in both Persian and English. Output strictly valid JSON matching the requested schema.',
@@ -116,12 +198,10 @@ export async function expandResearchQuery(
     throw formatGeminiError(err);
   }
 
-  const raw = interaction.output_text?.trim();
-  if (!raw) {
-    throw new Error('پاسخ خالی از سرویس تحلیل موضوع دریافت شد.');
-  }
-
-  const parsed = JSON.parse(raw) as ExpandedQueryPlan;
+  const parsed = parseJsonResponse<ExpandedQueryPlan>(
+    interaction.output_text,
+    'پاسخ خالی از سرویس تحلیل موضوع دریافت شد.'
+  );
   return {
     englishQueries: (parsed.englishQueries ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 3),
     persianQueries: (parsed.persianQueries ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 2),
@@ -202,7 +282,7 @@ export async function evaluatePaperBatch(params: {
   let interaction;
   try {
     interaction = await ai.interactions.create({
-      model: SEMANTIC_MODEL,
+      model: getConfiguredModelName(),
       input: prompt,
       system_instruction:
         'You are a rigorous university professor and peer reviewer evaluating academic papers for genuine semantic relevance. Precision matters far more than recall. Never include percentage scores. Output strictly JSON.',
@@ -240,12 +320,10 @@ export async function evaluatePaperBatch(params: {
     throw formatGeminiError(err);
   }
 
-  const raw = interaction.output_text?.trim();
-  if (!raw) {
-    throw new Error('پاسخ خالی از ماژول تحلیل محتوای معنایی دریافت شد.');
-  }
-
-  const parsed = JSON.parse(raw) as PaperRelevanceVerdict[];
+  const parsed = parseJsonResponse<PaperRelevanceVerdict[]>(
+    interaction.output_text,
+    'پاسخ خالی از ماژول تحلیل محتوای معنایی دریافت شد.'
+  );
   const byId = new Map<string, PaperRelevanceVerdict>();
   for (const item of parsed) {
     byId.set(item.id, item);
